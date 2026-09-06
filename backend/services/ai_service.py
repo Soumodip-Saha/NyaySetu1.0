@@ -18,15 +18,86 @@ class AIService:
                 return json.load(f)
         return {"articles": [], "amendments": []}
 
-    def _is_low_context_or_gibberish(self, text: str) -> bool:
+    def _evaluate_query_domain(self, query_text: str) -> tuple[bool, str, str, List[str]]:
         """
-        Detects if user input is gibberish, trivial greeting, or devoid of legal dispute context.
+        Evaluates citizen query intent and domain:
+        Returns: (is_valid_legal_query, query_nature, guidance_message, suggested_tips)
+        where query_nature is 'legal', 'medical', 'out_of_domain', or 'insufficient_context'.
         """
-        clean = text.strip().lower()
+        clean = query_text.strip().lower()
         if len(clean) < 6:
-            return True
+            return (
+                False,
+                "insufficient_context",
+                "⚠️ Insufficient Details: Please describe your legal dispute with a few more words.",
+                [
+                    "1. State what happened (e.g. Land dispute, unpaid salary, cheque bounce)",
+                    "2. Mention the parties involved (e.g. Neighbor, employer, bank)",
+                    "3. Specify what relief you are seeking (e.g. Stay order, wage recovery, bail)"
+                ]
+            )
 
-        # Common non-legal / greeting phrases
+        # Check if medical words are present alongside legal dispute/remedy markers
+        # (e.g. "Hospital negligence during surgery, want to file medical malpractice lawsuit")
+        legal_remedy_markers = [
+            "negligence", "malpractice", "sue", "compensation", "consumer forum", "consumer court",
+            "consumer protection", "fir", "police", "court", "complaint against hospital",
+            "overbilling", "expired medicine", "adulteration", "fake medicine", "quack",
+            "bns", "ipc", "legal notice", "damages", "liable", "tort"
+        ]
+        has_legal_remedy = any(m in clean for m in legal_remedy_markers)
+
+        # Comprehensive list of medical symptoms, illnesses, and bodily ailments
+        medical_symptom_markers = [
+            "loose motion", "loose motions", "diarrhea", "diarrhoea", "dysentery", "vomiting", "vomit",
+            "nausea", "headache", "head ache", "stomach ache", "stomach pain", "stomach upset", "pet kharab",
+            "tummy ache", "chest pain", "fever", "bukhar", "high fever", "cold and cough", "cough",
+            "khansi", "runny nose", "sore throat", "throat infection", "body pain", "back pain", "joint pain",
+            "dizzy", "dizziness", "food poisoning", "infection", "rash", "rashes", "itching", "allergy",
+            "allergic", "blood pressure", "high bp", "low bp", "diabetes", "sugar level", "heart attack",
+            "cardiac", "stroke", "paralysis", "pregnancy", "pregnant", "period pain", "cramps", "cancer",
+            "tumor", "appendix", "paracetamol", "antibiotic", "ors", "tablet", "medicine", "pill", "syrup",
+            "prescription", "doctor consultation", "physician", "pediatrician", "surgeon",
+            "dengue", "malaria", "typhoid", "covid", "corona", "fracture", "burns", "wound", "pus",
+            "stool", "urine", "bleed", "bleeding", "dast", "ulti", "dard", "dawai", "ilaj", "bimar",
+            "bimari", "পেটের অসুখ", "ডায়রিয়া", "বমি", "জ্বর", "কাশি", "সর্দি", "মাথা ব্যথা", "পেট ব্যথা",
+            "পাতলা পায়খানা", "ঔষধ", "ওষুধ", "চিকিৎসা", "অসুখ", "வயிற்றுப்போக்கு", "வாந்தி", "காய்ச்சல்",
+            "தலைவலி", "மருத்துவர்", "மருந்து"
+        ]
+
+        if any(m in clean for m in medical_symptom_markers) and not has_legal_remedy:
+            return (
+                False,
+                "medical",
+                "🩺 Non-Legal / Medical Concern Detected: NyaySetu is an AI Legal Service Routing portal. For medical symptoms, physical illness (such as loose motions, fever, or pain), and healthcare advice, please consult a registered medical doctor or visit a healthcare clinic.",
+                [
+                    "National Health Helpline (Govt of India): Call 1075 or Emergency: 112",
+                    "For dehydration / loose motions: Consume Oral Rehydration Salts (ORS) and clean fluids, and rest",
+                    "Visit your nearest Primary Health Centre (PHC), clinic, or licensed doctor for clinical diagnosis",
+                    "If you are reporting medical malpractice or hospital overbilling, please specify the legal dispute facts"
+                ]
+            )
+
+        # Check for general out-of-domain topics (cooking, weather, programming, casual chat)
+        out_of_domain_markers = [
+            "recipe", "how to cook", "ingredients for", "baking", "biryani", "how to make cake", "make tea",
+            "python code", "write code", "javascript", "html css", "debug error", "programming", "sql query",
+            "weather forecast", "temperature today", "rain today", "cricket score", "ipl score",
+            "tell me a joke", "write a poem", "who is the prime minister", "capital of", "photosynthesis"
+        ]
+        if any(m in clean for m in out_of_domain_markers) and not has_legal_remedy:
+            return (
+                False,
+                "out_of_domain",
+                "⚠️ Non-Legal Query Detected: NyaySetu is designed specifically for legal disputes, statutory Indian Acts, and constitutional safeguards under the Constitution of India. We could not find any legal dispute or statutory issue in your query.",
+                [
+                    "Please state a civil, criminal, property, family, labor, cyber, or consumer dispute",
+                    "Example: 'Neighbor encroaching boundary', 'Unpaid salary for 3 months', 'Online UPI cyber fraud'",
+                    "Or select one of our 1-click test scenarios above"
+                ]
+            )
+
+        # Check for trivial greetings and low-information queries
         trivial_phrases = [
             "hello", "hi", "hey", "namaste", "vanakkam", "hola", "good morning", "good evening",
             "test", "testing", "asdf", "asdfgh", "qwerty", "zxcv", "12345", "123", "abc", "xyz",
@@ -34,31 +105,29 @@ class AIService:
             "court", "legal", "problem", "i have a problem", "kuch nahi", "nothing", "food", "weather"
         ]
         if clean in trivial_phrases:
-            return True
+            return (
+                False,
+                "insufficient_context",
+                "⚠️ Insufficient Legal Context: We could not identify a specific legal issue or dispute from your description. To help NyaySetu accurately diagnose your case, identify statutory Indian Acts & Constitutional rights, and connect you with the right verified advocate, please provide a few key details.",
+                [
+                    "1. State what happened (e.g. 'Neighbor built a wall on our ancestral land', 'Employer withheld 3 months salary', 'Received a Section 138 cheque bounce notice')",
+                    "2. Mention the parties involved (e.g. Neighbor, employer, bank, landlord/tenant, spouse)",
+                    "3. Specify what relief you are seeking (e.g. Urgent court stay order, wage recovery, mutual separation, criminal bail)"
+                ]
+            )
 
-        # Check for repeated characters like "aaaaa", "asdfasdf", "11111"
         if len(set(clean)) <= 3 and len(clean) > 5:
-            return True
+            return (
+                False,
+                "insufficient_context",
+                "⚠️ Invalid / Repetitive Input Detected: Please describe a genuine legal dispute.",
+                [
+                    "Please avoid repetitive letters or random keystrokes",
+                    "Explain your legal grievance in clear words in any Indian language"
+                ]
+            )
 
-        # Check if text contains any legal keywords, dispute nouns, verbs or Indic dispute stems
-        legal_markers = [
-            "land", "property", "zameen", "plot", "boundary", "encroach", "kabza", "jami", "partition",
-            "salary", "wage", "employer", "boss", "fired", "termination", "job", "gratuity", "naukri", "vetan",
-            "divorce", "custody", "marriage", "wife", "husband", "maintenance", "patni", "pati", "talaq", "child",
-            "scam", "fraud", "upi", "cyber", "otp", "phishing", "bank", "money", "hacked", "account",
-            "cheque", "bounce", "138", "loan", "debt", "notice", "evict", "rent", "tenant", "landlord",
-            "bail", "police", "arrest", "fir", "jail", "criminal", "theft", "assault", "dispute", "court",
-            "case", "injunction", "stay", "rights", "consumer", "warranty", "refund", "defective",
-            "জমি", "পৈতৃক", "সীমানা", "প্রাচীর", "দখল", "দলিল", "টাকা", "বেতন", "চাকরি", "বিবাহবিচ্ছেদ",
-            "जमीन", "कब्जा", "सीमा", "वेतन", "नौकरी", "तलाक", "कस्टडी", "धोखाधड़ी", "जमानत", "पुलिस",
-            "நிலம்", "சொத்து", "மோசடி", "பிரிவினை", "விவாகரத்து"
-        ]
-
-        has_marker = any(m in clean for m in legal_markers)
-        if not has_marker and len(clean.split()) <= 4:
-            return True
-
-        return False
+        return (True, "legal", "", [])
 
     async def analyze_legal_issue(
         self,
@@ -69,37 +138,35 @@ class AIService:
         preferred_mode: str = "any"
     ) -> LegalDiagnosticResponse:
         """
-        Analyzes citizen legal query with context validation and Constitutional mapping.
+        Analyzes citizen legal query with context validation, medical detection, and Constitutional mapping.
         """
-        # 1. Context validation check
-        if self._is_low_context_or_gibberish(query_text):
+        # 1. Comprehensive domain and intent check
+        is_valid, nature, guidance_msg, tips = self._evaluate_query_domain(query_text)
+        if not is_valid:
             return LegalDiagnosticResponse(
                 is_valid_legal_query=False,
-                guidance_message="⚠️ Insufficient Legal Context: We could not identify a specific legal issue or dispute from your description. To help NyaySetu accurately diagnose your case, identify statutory Indian Acts & Constitutional rights, and connect you with the right verified advocate, please provide a few key details.",
-                suggested_tips=[
-                    "1. State what happened (e.g. 'Neighbor built a wall on our ancestral land', 'Employer withheld 3 months salary', 'Received a Section 138 cheque bounce notice')",
-                    "2. Mention the parties involved (e.g. Neighbor, employer, bank, landlord/tenant, spouse)",
-                    "3. Specify what relief you are seeking (e.g. Urgent court stay order, wage recovery, mutual separation, criminal bail)"
-                ],
+                query_nature=nature,
+                guidance_message=guidance_msg,
+                suggested_tips=tips,
                 detected_language="English",
-                translated_summary="Query lacks specific legal facts or dispute context.",
-                primary_category="General Inquiry (Needs More Context)",
-                sub_category="Please provide dispute details",
+                translated_summary=f"Non-legal query detected ({nature}).",
+                primary_category="Medical Concern" if nature == "medical" else ("Non-Legal / General Inquiry" if nature == "out_of_domain" else "General Inquiry (Needs More Context)"),
+                sub_category="Please seek medical care" if nature == "medical" else "Please provide legal dispute details",
                 urgency_level="Standard / Advisory",
-                recommended_service_type="Legal Information Desk",
+                recommended_service_type="Medical Doctor / Healthcare Professional" if nature == "medical" else "Legal Information Desk",
                 applicable_acts=[],
                 constitutional_articles=[
                     ConstitutionRef(
-                        article="Article 39A",
-                        title="Equal Justice and Free Legal Aid",
-                        summary="Guarantees that opportunities for securing justice are accessible to every citizen."
+                        article="Article 21",
+                        title="Right to Health & Life (Article 21)",
+                        summary="The Supreme Court has recognized the right to health and medical care as part of Article 21."
                     )
-                ],
-                citizen_rights_summary="Please provide specific facts so we can map your constitutional rights and legal remedies.",
-                estimated_timeline="Awaiting dispute facts",
+                ] if nature == "medical" else [],
+                citizen_rights_summary="NyaySetu is an AI legal portal. For health concerns or medical symptoms, please consult a qualified doctor." if nature == "medical" else "Please provide an actionable legal dispute so we can map statutory remedies.",
+                estimated_timeline="N/A",
                 estimated_cost_range="N/A",
                 free_legal_aid_eligible=False,
-                key_factors_extracted={"context_status": "insufficient_details"}
+                key_factors_extracted={"query_nature": nature}
             )
 
         # 2. If Gemini Key is present, try LLM first with fallback
@@ -142,14 +209,24 @@ class AIService:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={self.gemini_key}"
         prompt = f"""
 You are the AI Legal Core of 'NyaySetu', an Indian Legal Service Routing platform grounded in The Constitution of India (2026 Edition).
-Analyze this citizen legal problem:
+Analyze this citizen query:
 Citizen Query: "{query_text}"
 Location: "{location}"
 Budget Limit: ₹{budget_max}
 
+CRITICAL DOMAIN CHECK:
+Determine if the query describes a legal problem or dispute:
+1. If the query is MEDICAL or PHYSICAL HEALTH related (e.g. loose motion, fever, sickness, headache, medicine, bodily symptoms):
+   Set "is_valid_legal_query": false, "query_nature": "medical", "guidance_message": "🩺 Non-Legal / Medical Concern Detected: NyaySetu is an AI legal service routing portal. For physical symptoms, illness, or medical advice, please consult a registered medical doctor or visit a healthcare clinic (National Health Helpline: 1075 / Emergency: 112).", "primary_category": "Medical Concern", "suggested_tips": ["Consult a qualified doctor or healthcare clinic", "For emergency medical care call 1075 or 112", "If reporting medical negligence or hospital malpractice, please provide the legal dispute details"].
+2. If the query is OUT-OF-DOMAIN NON-LEGAL (e.g. cooking recipes, coding, weather, trivia, casual chat):
+   Set "is_valid_legal_query": false, "query_nature": "out_of_domain", "guidance_message": "⚠️ Non-Legal Query Detected: NyaySetu is designed specifically for legal disputes, statutory Indian Acts, and constitutional rights. Please describe an actionable legal dispute.", "primary_category": "Non-Legal / General Query".
+3. If it is a GENUINE LEGAL DISPUTE (Property, Family, Labor, Consumer, Cyber, Criminal, Civil contracts, Tenancy):
+   Set "is_valid_legal_query": true, "query_nature": "legal".
+
 Respond with ONLY a valid JSON object strictly matching this schema:
 {{
   "is_valid_legal_query": true,
+  "query_nature": "legal / medical / out_of_domain / insufficient_context",
   "guidance_message": null,
   "suggested_tips": [],
   "detected_language": "English / Hindi / Bengali / Tamil / Marathi / etc.",
@@ -474,6 +551,40 @@ Respond with ONLY valid JSON:
             free_aid = True
 
         else:
+            # Check if there are any general legal, contract, court, police, or civil dispute terms
+            general_legal_markers = [
+                "contract", "agreement", "cheque", "money", "dispute", "breach", "notice", "rights",
+                "fraud", "lawyer", "advocate", "court", "police", "claim", "damage", "debt", "loan",
+                "compensation", "arbitration", "terms", "partnership", "legal", "clause", "stamp paper",
+                "notary", "affidavit", "power of attorney", "deed", "settlement", "litigation", "jurisdiction",
+                "suit", "vakil", "kanoon", "adhikar", "mukadma", "nyay", "আইন", "আদালত", "মামলা", "চুক্তি",
+                "சட்டம்", "நீதிமன்றம்", "வழக்கு"
+            ]
+            if not any(m in q_lower for m in general_legal_markers):
+                return LegalDiagnosticResponse(
+                    is_valid_legal_query=False,
+                    query_nature="out_of_domain",
+                    guidance_message="⚠️ Non-Legal Query Detected: NyaySetu is an AI platform dedicated to legal disputes and citizen rights under Indian Law. We could not find any legal dispute, statutory grievance, or rights violation in your query. Please describe an actionable legal issue.",
+                    suggested_tips=[
+                        "State what legal dispute or rights violation occurred (e.g. Land boundary dispute, unpaid wages, online financial fraud)",
+                        "Mention the parties involved (e.g. Neighbor, employer, bank, tenant/landlord)",
+                        "Specify the legal relief sought (e.g. Court stay order, wage recovery, mutual separation, criminal bail)"
+                    ],
+                    detected_language=detected_lang,
+                    translated_summary="Query does not describe an actionable legal dispute or civil matter.",
+                    primary_category="Non-Legal / General Query",
+                    sub_category="Please provide dispute details",
+                    urgency_level="Standard / Advisory",
+                    recommended_service_type="Legal Information Desk",
+                    applicable_acts=[],
+                    constitutional_articles=[],
+                    citizen_rights_summary="Please describe an actionable legal issue so we can map statutory Indian Acts and Constitutional remedies.",
+                    estimated_timeline="N/A",
+                    estimated_cost_range="N/A",
+                    free_legal_aid_eligible=False,
+                    key_factors_extracted={"query_nature": "out_of_domain"}
+                )
+
             category = "Civil Contracts & Commercial"
             sub_cat = "General Legal Advisory & Conciliation"
             acts = [

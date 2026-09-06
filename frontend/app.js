@@ -609,19 +609,74 @@ async function triggerLegalAnalysis() {
     const diagnosis = await diagResponse.json();
     currentDiagnosis = diagnosis;
 
-    // Check if query lacked legal context
+    // Check if query is non-legal, medical, or lacked legal context
     if (diagnosis.is_valid_legal_query === false) {
       document.getElementById("analysis-loading").classList.add("hidden");
       document.getElementById("diagnostic-results-section").classList.add("hidden");
       
       const warningSection = document.getElementById("contextless-warning-section");
+      const iconBox = document.getElementById("contextless-icon-box");
+      const badge = document.getElementById("contextless-badge");
+      const title = document.getElementById("contextless-title");
+      const helplineBox = document.getElementById("medical-helpline-box");
+      const tipsHeader = document.getElementById("contextless-tips-header");
+
       if (warningSection) {
         document.getElementById("contextless-message-text").innerText = diagnosis.guidance_message || "Please provide more details regarding your legal dispute.";
-        if (diagnosis.suggested_tips && diagnosis.suggested_tips.length > 0) {
-          document.getElementById("contextless-tips-list").innerHTML = diagnosis.suggested_tips.map(t => `
-            <li class="flex items-start space-x-2"><span class="text-amber-500 font-bold">•</span><span>${t}</span></li>
-          `).join("");
+        
+        if (diagnosis.query_nature === "medical") {
+          // Medical styling
+          warningSection.className = "glass-card rounded-2xl p-6 sm:p-8 border-l-4 border-red-500 space-y-4 transition-all";
+          if (iconBox) iconBox.innerHTML = `<i data-lucide="heart-pulse" class="w-6 h-6 text-red-600"></i>`;
+          if (badge) {
+            badge.innerText = "🩺 Medical / Health Inquiry (Non-Legal)";
+            badge.className = "bg-red-100 text-red-800 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider";
+          }
+          if (title) title.innerText = "Please Consult a Qualified Healthcare Professional";
+          if (helplineBox) helplineBox.classList.remove("hidden");
+          if (tipsHeader) tipsHeader.innerHTML = `<i data-lucide="activity" class="w-4 h-4 text-red-600"></i><span>Healthcare Advisory & Guidance:</span>`;
+          
+          if (diagnosis.suggested_tips && diagnosis.suggested_tips.length > 0) {
+            document.getElementById("contextless-tips-list").innerHTML = diagnosis.suggested_tips.map(t => `
+              <li class="flex items-start space-x-2"><span class="text-red-500 font-bold">•</span><span>${t}</span></li>
+            `).join("");
+          }
+        } else if (diagnosis.query_nature === "out_of_domain") {
+          // Out-of-domain styling
+          warningSection.className = "glass-card rounded-2xl p-6 sm:p-8 border-l-4 border-purple-500 space-y-4 transition-all";
+          if (iconBox) iconBox.innerHTML = `<i data-lucide="help-circle" class="w-6 h-6 text-purple-600"></i>`;
+          if (badge) {
+            badge.innerText = "⚠️ Non-Legal Query Detected";
+            badge.className = "bg-purple-100 text-purple-800 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider";
+          }
+          if (title) title.innerText = "NyaySetu is an AI Platform Exclusively for Legal Matters";
+          if (helplineBox) helplineBox.classList.add("hidden");
+          if (tipsHeader) tipsHeader.innerHTML = `<i data-lucide="scale" class="w-4 h-4 text-purple-600"></i><span>How to State Your Legal Issue:</span>`;
+          
+          if (diagnosis.suggested_tips && diagnosis.suggested_tips.length > 0) {
+            document.getElementById("contextless-tips-list").innerHTML = diagnosis.suggested_tips.map(t => `
+              <li class="flex items-start space-x-2"><span class="text-purple-500 font-bold">•</span><span>${t}</span></li>
+            `).join("");
+          }
+        } else {
+          // Insufficient context styling
+          warningSection.className = "glass-card rounded-2xl p-6 sm:p-8 border-l-4 border-amber-500 space-y-4 transition-all";
+          if (iconBox) iconBox.innerHTML = `<i data-lucide="alert-triangle" class="w-6 h-6 text-amber-700"></i>`;
+          if (badge) {
+            badge.innerText = "⚠️ Insufficient Legal Context";
+            badge.className = "bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider";
+          }
+          if (title) title.innerText = "Please Provide a Few More Details About Your Dispute";
+          if (helplineBox) helplineBox.classList.add("hidden");
+          if (tipsHeader) tipsHeader.innerHTML = `<i data-lucide="help-circle" class="w-4 h-4 text-blue-600"></i><span>Tips for Better Legal Matching:</span>`;
+          
+          if (diagnosis.suggested_tips && diagnosis.suggested_tips.length > 0) {
+            document.getElementById("contextless-tips-list").innerHTML = diagnosis.suggested_tips.map(t => `
+              <li class="flex items-start space-x-2"><span class="text-amber-500 font-bold">•</span><span>${t}</span></li>
+            `).join("");
+          }
         }
+
         warningSection.classList.remove("hidden");
         warningSection.scrollIntoView({ behavior: "smooth" });
       }

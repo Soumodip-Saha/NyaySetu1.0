@@ -258,25 +258,37 @@
       </div>
 
       <!-- Contextless / Low-Information Query Warning Box (NEW) -->
-      <div id="contextless-warning-section" class="hidden glass-card rounded-2xl p-6 sm:p-8 border-l-4 border-amber-500 space-y-4">
+      <div id="contextless-warning-section" class="hidden glass-card rounded-2xl p-6 sm:p-8 border-l-4 border-amber-500 space-y-4 transition-all">
         <div class="flex items-start space-x-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+          <div id="contextless-icon-box" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <i id="contextless-icon" data-lucide="alert-triangle" class="w-6 h-6"></i>
           </div>
-          <div>
-            <span class="bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">Insufficient Legal Context</span>
-            <h3 class="text-base font-extrabold text-slate-900 mt-1">Please Provide a Few More Details About Your Dispute</h3>
+          <div class="flex-1">
+            <span id="contextless-badge" class="bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">Insufficient Legal Context</span>
+            <h3 id="contextless-title" class="text-base font-extrabold text-slate-900 mt-1">Please Provide a Few More Details About Your Dispute</h3>
             <p id="contextless-message-text" class="text-xs text-slate-600 mt-1 leading-relaxed">
               We could not identify specific dispute facts or legal categories from your input. To help NyaySetu accurately diagnose your case, identify statutory Indian Acts & Constitutional rights, and match verified lawyers, please include key details.
             </p>
           </div>
         </div>
 
+        <!-- Medical Emergency Helpline Banner (Shown for Health Queries) -->
+        <div id="medical-helpline-box" class="hidden bg-red-50 border border-red-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center space-x-2 text-red-900 font-bold">
+            <i data-lucide="phone-call" class="w-4 h-4 text-red-600"></i>
+            <span>Emergency Medical Contact Numbers (Govt of India):</span>
+          </div>
+          <div class="flex items-center space-x-2 text-[11px] font-bold text-red-800">
+            <span class="bg-white px-2.5 py-1 rounded-lg border border-red-200 shadow-2xs">🚑 Emergency Services: <strong>112</strong></span>
+            <span class="bg-white px-2.5 py-1 rounded-lg border border-red-200 shadow-2xs">🏥 National Health Helpline: <strong>1075</strong></span>
+          </div>
+        </div>
+
         <!-- Helpful Guiding Tips -->
         <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-xs">
-          <span class="font-bold text-slate-800 flex items-center space-x-1.5">
+          <span id="contextless-tips-header" class="font-bold text-slate-800 flex items-center space-x-1.5">
             <i data-lucide="help-circle" class="w-4 h-4 text-blue-600"></i>
-            <span>Tips for Better Legal Matching:</span>
+            <span>Guidance & Actionable Recommendations:</span>
           </span>
           <ul id="contextless-tips-list" class="space-y-1.5 text-slate-700 pl-2">
             <li class="flex items-start space-x-2"><span class="text-amber-500 font-bold">•</span><span><strong>1. What happened?</strong> (e.g. 'Neighbor built a wall on our land', 'Employer withheld 3 months salary', 'Received a Section 138 cheque bounce notice')</span></li>

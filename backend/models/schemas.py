@@ -15,6 +15,7 @@ class ConstitutionRef(BaseModel):
 
 class LegalDiagnosticResponse(BaseModel):
     is_valid_legal_query: bool = True
+    query_nature: str = "legal"  # "legal", "medical", "out_of_domain", "insufficient_context"
     guidance_message: Optional[str] = None
     suggested_tips: List[str] = []
     detected_language: str = "English"

@@ -28,6 +28,38 @@ async def run_all_tests():
         assert len(diag.suggested_tips) > 0
     print("  ✓ Contextless detection working with helpful guidance tips!")
 
+    # 1B. Test Medical Symptoms & Out-of-Domain Query Detection
+    print("\n[TEST 1B] Medical & Out-of-Domain Query Interception...")
+    medical_queries = [
+        "i have loose motion. what should i do ?",
+        "my head is aching severely with high fever and vomiting",
+        "আমার পেটের অসুখ এবং পাতলা পায়খানা হচ্ছে কি খাব"
+    ]
+    for mq in medical_queries:
+        diag_med = await ai_service.analyze_legal_issue(query_text=mq)
+        print(f"  [+] Testing medical query '{mq}': is_valid={diag_med.is_valid_legal_query}, nature={diag_med.query_nature}")
+        assert diag_med.is_valid_legal_query is False
+        assert diag_med.query_nature == "medical"
+        assert "Medical" in diag_med.primary_category or "Healthcare" in diag_med.recommended_service_type
+        assert "1075" in diag_med.guidance_message or "doctor" in diag_med.guidance_message.lower()
+
+    out_of_domain_queries = [
+        "how to cook chicken biryani with basmati rice",
+        "the sky is blue today and flowers are blooming"
+    ]
+    for oq in out_of_domain_queries:
+        diag_ood = await ai_service.analyze_legal_issue(query_text=oq)
+        print(f"  [+] Testing out-of-domain query '{oq}': is_valid={diag_ood.is_valid_legal_query}, nature={diag_ood.query_nature}")
+        assert diag_ood.is_valid_legal_query is False
+        assert diag_ood.query_nature == "out_of_domain"
+
+    # Medical negligence WITH legal dispute keywords should remain a valid legal case
+    malpractice_query = "Hospital committed gross medical negligence during surgery. Can I sue in consumer court for compensation?"
+    diag_mal = await ai_service.analyze_legal_issue(query_text=malpractice_query)
+    print(f"  [+] Testing medical negligence legal dispute: is_valid={diag_mal.is_valid_legal_query}, category={diag_mal.primary_category}")
+    assert diag_mal.is_valid_legal_query is True
+    print("  ✓ Medical symptoms and out-of-domain queries successfully intercepted!")
+
     # 2. Test Valid Legal Problem (Bengali Land Dispute)
     print("\n[TEST 2] Valid Legal Problem (Bengali Land Encroachment)...")
     diag_valid = await ai_service.analyze_legal_issue(
